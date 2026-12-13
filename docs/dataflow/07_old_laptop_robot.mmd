@@ -1,0 +1,133 @@
+flowchart LR
+  subgraph G_pc["laptop/perception.py"]
+    pc_FloorSegmenter_init["<b>FloorSegmenter.__init__()</b><br/>load SegFormer AI"]
+    pc_FloorSegmenter_reset["<b>FloorSegmenter.reset()</b><br/>forget old frames"]
+    pc_FloorSegmenter_set_turning["<b>FloorSegmenter.set_turning()</b><br/>robot is spinning or not"]
+    pc_FloorSegmenter_segment["<b>FloorSegmenter.segment()</b><br/>MAIN: picture to floor mask"]
+    pc_FloorSegmenter_labeled_view["<b>FloorSegmenter.labeled_view()</b><br/>coloured view with labels"]
+    pc_FloorSegmenter_debug_image["<b>FloorSegmenter.debug_image()</b><br/>debug colour view"]
+  end
+  subgraph G_mn["laptop/main.py"]
+    mn_StuckDetector_init["<b>StuckDetector.__init__()</b><br/>create detector"]
+    mn_StuckDetector_reset["<b>StuckDetector.reset()</b><br/>clear history"]
+    mn_StuckDetector_small["<b>StuckDetector._small()</b><br/>small grey picture"]
+    mn_StuckDetector_update["<b>StuckDetector.update()</b><br/>is robot stuck?"]
+    mn_DarkDetector_init["<b>DarkDetector.__init__()</b><br/>create detector"]
+    mn_DarkDetector_update["<b>DarkDetector.update()</b><br/>is it too dark?"]
+    mn_draw["<b>draw()</b><br/>draw status"]
+    mn_open_camera["<b>open_camera()</b><br/>open camera"]
+    mn_main["<b>main()</b><br/>old main loop"]
+  end
+  subgraph G_pl["laptop/planner.py"]
+    pl_cfg["<b>_cfg()</b><br/>read a setting"]
+    pl_Planner_init["<b>Planner.__init__()</b><br/>create planner"]
+    pl_Planner_reset["<b>Planner.reset()</b><br/>forget old decisions"]
+    pl_Planner_reset_target["<b>Planner.reset_target()</b><br/>forget old direction"]
+    pl_Planner_blocked_result["<b>Planner._blocked_result()</b><br/>answer: no way forward"]
+    pl_Planner_free_distance_m["<b>Planner._free_distance_m()</b><br/>free space in metres"]
+    pl_Planner_plan["<b>Planner.plan()</b><br/>MAIN: floor mask to direction"]
+    pl_draw_plan["<b>draw_plan()</b><br/>draw plan (never called)"]
+    pl_plan["<b>plan()</b><br/>shortcut (never called)"]
+    pl_reset["<b>reset()</b><br/>shortcut (never called)"]
+  end
+  subgraph G_ct["laptop/controller.py"]
+    ct_clip["<b>_clip()</b><br/>limit a number"]
+    ct_Controller_init["<b>Controller.__init__()</b><br/>create controller"]
+    ct_Controller_reset["<b>Controller.reset()</b><br/>starting values"]
+    ct_Controller_spin["<b>Controller._spin()</b><br/>spin in pulses"]
+    ct_Controller_drive["<b>Controller._drive()</b><br/>forward and steer"]
+    ct_Controller_note_block["<b>Controller._note_block()</b><br/>remember a block"]
+    ct_Controller_start_scan["<b>Controller._start_scan()</b><br/>start searching for space"]
+    ct_Controller_end_scan["<b>Controller._end_scan()</b><br/>space found, drive on"]
+    ct_Controller_command["<b>Controller.command()</b><br/>MAIN: decide wheel speeds"]
+  end
+  subgraph G_es["laptop/esp32_client.py"]
+    es_find_port["<b>find_port()</b><br/>find USB port"]
+    es_Esp32Client_init["<b>Esp32Client.__init__()</b><br/>open USB"]
+    es_Esp32Client_send["<b>Esp32Client.send()</b><br/>send M left right"]
+    es_Esp32Client_stop["<b>Esp32Client.stop()</b><br/>send S"]
+    es_Esp32Client_close["<b>Esp32Client.close()</b><br/>stop and close"]
+  end
+  subgraph G_dg["laptop/diagnose.py"]
+    dg_main["<b>main()</b><br/>test vision, no motors"]
+  end
+  subgraph G_rc["esp32/robot_controller/robot_controller.ino"]
+    rc_loop["<b>loop()</b><br/>read USB, 0.5 s watchdog"]
+  end
+  x_cam{{"USB camera"}}:::hw
+  x_window[["Screen window"]]:::ext
+  f_png[("diagnose.png")]:::file
+  x_cam -.-> mn_open_camera
+  mn_main --> mn_open_camera
+  mn_main --> pc_FloorSegmenter_init
+  mn_main --> ct_Controller_init
+  mn_main --> pl_Planner_init
+  mn_main --> mn_StuckDetector_init
+  mn_main --> mn_DarkDetector_init
+  mn_main --> es_Esp32Client_init
+  mn_main -->|"1 picture"| pc_FloorSegmenter_segment
+  mn_main -->|"2 floor mask"| pl_Planner_plan
+  mn_main -->|"3 checks"| mn_DarkDetector_update
+  mn_main -->|"3 checks"| mn_StuckDetector_update
+  mn_main -->|"4 plan"| ct_Controller_command
+  mn_main --> pc_FloorSegmenter_set_turning
+  mn_main --> pl_Planner_reset_target
+  mn_main -->|"5 wheel speeds"| es_Esp32Client_send
+  mn_main --> es_Esp32Client_stop
+  mn_main --> es_Esp32Client_close
+  mn_main -->|"6 show"| mn_draw
+  mn_main -->|"6 show"| pc_FloorSegmenter_labeled_view
+  mn_main -->|"g key"| ct_Controller_reset
+  mn_main -->|"g key"| pc_FloorSegmenter_reset
+  mn_main -->|"g key"| pl_Planner_reset
+  mn_main -->|"g key"| mn_StuckDetector_reset
+  mn_StuckDetector_init --> mn_StuckDetector_reset
+  mn_StuckDetector_update --> mn_StuckDetector_reset
+  mn_StuckDetector_update --> mn_StuckDetector_small
+  mn_draw -.-> x_window
+  pl_Planner_init --> pl_Planner_reset
+  pl_Planner_plan --> pl_cfg
+  pl_Planner_plan --> pl_Planner_blocked_result
+  pl_Planner_plan --> pl_Planner_free_distance_m
+  pl_Planner_free_distance_m --> pl_cfg
+  pl_plan --> pl_Planner_plan
+  pl_reset --> pl_Planner_reset
+  pl_Planner_plan -.->|"result, if called"| pl_draw_plan
+  ct_Controller_init --> ct_Controller_reset
+  ct_Controller_command --> ct_Controller_start_scan
+  ct_Controller_command --> ct_Controller_end_scan
+  ct_Controller_command --> ct_Controller_spin
+  ct_Controller_command --> ct_Controller_drive
+  ct_Controller_command --> ct_Controller_note_block
+  ct_Controller_command --> ct_clip
+  ct_Controller_start_scan --> ct_Controller_note_block
+  ct_Controller_drive --> ct_clip
+  es_Esp32Client_init --> es_find_port
+  es_Esp32Client_close --> es_Esp32Client_stop
+  es_Esp32Client_send -.->|"USB M left right"| rc_loop
+  es_Esp32Client_stop -.->|"USB S"| rc_loop
+  dg_main --> mn_open_camera
+  dg_main --> pc_FloorSegmenter_init
+  dg_main --> pl_Planner_init
+  dg_main --> ct_Controller_init
+  dg_main --> mn_DarkDetector_init
+  dg_main --> pc_FloorSegmenter_segment
+  dg_main --> pl_Planner_plan
+  dg_main --> ct_Controller_command
+  dg_main --> mn_DarkDetector_update
+  dg_main --> pc_FloorSegmenter_debug_image
+  dg_main -.-> f_png
+  class pc_FloorSegmenter_init,pc_FloorSegmenter_reset,pc_FloorSegmenter_set_turning,pc_FloorSegmenter_segment,pc_FloorSegmenter_labeled_view,pc_FloorSegmenter_debug_image func
+  class mn_StuckDetector_init,mn_StuckDetector_reset,mn_StuckDetector_small,mn_StuckDetector_update,mn_DarkDetector_init,mn_DarkDetector_update,mn_draw,mn_open_camera,mn_main old
+  class pl_cfg,pl_Planner_init,pl_Planner_reset,pl_Planner_reset_target,pl_Planner_blocked_result,pl_Planner_free_distance_m,pl_Planner_plan,pl_draw_plan,pl_plan,pl_reset old
+  class ct_clip,ct_Controller_init,ct_Controller_reset,ct_Controller_spin,ct_Controller_drive,ct_Controller_note_block,ct_Controller_start_scan,ct_Controller_end_scan,ct_Controller_command old
+  class es_find_port,es_Esp32Client_init,es_Esp32Client_send,es_Esp32Client_stop,es_Esp32Client_close old
+  class dg_main old
+  class rc_loop ino
+  classDef func fill:#e3f2fd,stroke:#1565c0,color:#000
+  classDef old fill:#eeeeee,stroke:#757575,color:#000
+  classDef ino fill:#fce4ec,stroke:#ad1457,color:#000
+  classDef topic fill:#fff9c4,stroke:#f9a825,color:#000
+  classDef hw fill:#ffccbc,stroke:#d84315,color:#000
+  classDef ext fill:#e1bee7,stroke:#6a1b9a,color:#000
+  classDef file fill:#c8e6c9,stroke:#2e7d32,color:#000

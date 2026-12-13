@@ -1,0 +1,88 @@
+flowchart LR
+  subgraph G_sb["src/robot_nav/robot_nav/serial_bridge.py"]
+    sb_twist_to_wheels["<b>twist_to_wheels()</b><br/>speed to wheel values"]
+    sb_lift["<b>lift()</b><br/>add power so motors do not stall"]
+    sb_ramp["<b>ramp()</b><br/>smooth speed change"]
+    sb_SerialBridge_init["<b>SerialBridge.__init__()</b><br/>read settings, start 50 Hz timer"]
+    sb_SerialBridge_open["<b>SerialBridge.open()</b><br/>open USB port"]
+    sb_SerialBridge_write["<b>SerialBridge.write()</b><br/>send text to ESP32"]
+    sb_SerialBridge_close["<b>SerialBridge.close()</b><br/>close USB, retry in 1 s"]
+    sb_SerialBridge_hard_stop["<b>SerialBridge.hard_stop()</b><br/>speed 0, send S"]
+    sb_SerialBridge_on_cmd["<b>SerialBridge.on_cmd()</b><br/>receive speed command"]
+    sb_SerialBridge_on_cam["<b>SerialBridge.on_cam()</b><br/>receive camera alive signal"]
+    sb_SerialBridge_tick["<b>SerialBridge.tick()</b><br/>main loop 50 Hz"]
+    sb_SerialBridge_shutdown["<b>SerialBridge.shutdown()</b><br/>stop motors at exit"]
+    sb_main["<b>main()</b><br/>start node"]
+  end
+  subgraph G_tp["src/robot_nav/robot_nav/teleop.py"]
+    tp_wheels_for["<b>wheels_for()</b><br/>keys to wheel speeds"]
+    tp_Teleop_init["<b>Teleop.__init__()</b><br/>open window, start 20 Hz timer"]
+    tp_Teleop_publish["<b>Teleop.publish()</b><br/>wheel speeds to /cmd_vel"]
+    tp_Teleop_tick["<b>Teleop.tick()</b><br/>read keyboard"]
+    tp_Teleop_draw["<b>Teleop.draw()</b><br/>draw window"]
+    tp_main["<b>main()</b><br/>start node"]
+  end
+  subgraph G_rc["esp32/robot_controller/robot_controller.ino"]
+    rc_stopMotors["<b>stopMotors()</b><br/>all power off"]
+    rc_toPwm["<b>toPwm()</b><br/>value to PWM power"]
+    rc_drive["<b>drive()</b><br/>set direction and power"]
+    rc_handleLine["<b>handleLine()</b><br/>read M or S command"]
+    rc_setup["<b>setup()</b><br/>runs once at start"]
+    rc_loop["<b>loop()</b><br/>read USB, 0.5 s watchdog"]
+  end
+  x_user{{"You: keyboard and mouse"}}:::hw
+  x_window[["Screen window"]]:::ext
+  t_cmd(["/cmd_vel"]):::topic
+  x_nav2[["Nav2: planner and controller"]]:::ext
+  t_alive(["/camera_safety/alive"]):::topic
+  f_robot[("config/robot.yaml")]:::file
+  x_motors{{"Left and right motors"}}:::hw
+  x_user -.->|"WASD keys"| tp_Teleop_tick
+  tp_main --> tp_Teleop_init
+  tp_main -->|"final stop"| tp_Teleop_publish
+  tp_Teleop_init -->|"timer 20 Hz"| tp_Teleop_tick
+  tp_Teleop_tick --> tp_wheels_for
+  tp_Teleop_tick --> tp_Teleop_publish
+  tp_Teleop_tick --> tp_Teleop_draw
+  tp_Teleop_draw -.-> x_window
+  tp_Teleop_publish -.-> t_cmd
+  x_nav2 -.-> t_cmd
+  t_cmd -.-> sb_SerialBridge_on_cmd
+  t_alive -.-> sb_SerialBridge_on_cam
+  f_robot -.-> sb_SerialBridge_init
+  f_robot -.-> tp_Teleop_init
+  sb_main --> sb_SerialBridge_init
+  sb_main --> sb_SerialBridge_shutdown
+  sb_SerialBridge_init -->|"timer 50 Hz"| sb_SerialBridge_tick
+  sb_SerialBridge_on_cmd --> sb_twist_to_wheels
+  sb_SerialBridge_on_cmd -.->|"target speeds"| sb_SerialBridge_tick
+  sb_SerialBridge_on_cam -.->|"camera ok?"| sb_SerialBridge_tick
+  sb_SerialBridge_tick -->|"if USB closed"| sb_SerialBridge_open
+  sb_SerialBridge_tick -->|"no command or no camera"| sb_SerialBridge_hard_stop
+  sb_SerialBridge_tick --> sb_ramp
+  sb_SerialBridge_tick --> sb_lift
+  sb_SerialBridge_tick --> sb_SerialBridge_write
+  sb_SerialBridge_open --> sb_SerialBridge_hard_stop
+  sb_SerialBridge_hard_stop --> sb_SerialBridge_write
+  sb_SerialBridge_write -->|"USB error"| sb_SerialBridge_close
+  sb_SerialBridge_shutdown --> sb_SerialBridge_hard_stop
+  sb_SerialBridge_shutdown --> sb_SerialBridge_close
+  sb_SerialBridge_write -.->|"USB: M left right, or S"| rc_loop
+  rc_setup --> rc_stopMotors
+  rc_loop --> rc_handleLine
+  rc_loop -->|"0.5 s no command"| rc_stopMotors
+  rc_handleLine -->|"M"| rc_drive
+  rc_handleLine -->|"S"| rc_stopMotors
+  rc_drive --> rc_toPwm
+  rc_drive -.->|"PWM"| x_motors
+  rc_stopMotors -.->|"off"| x_motors
+  class sb_twist_to_wheels,sb_lift,sb_ramp,sb_SerialBridge_init,sb_SerialBridge_open,sb_SerialBridge_write,sb_SerialBridge_close,sb_SerialBridge_hard_stop,sb_SerialBridge_on_cmd,sb_SerialBridge_on_cam,sb_SerialBridge_tick,sb_SerialBridge_shutdown,sb_main func
+  class tp_wheels_for,tp_Teleop_init,tp_Teleop_publish,tp_Teleop_tick,tp_Teleop_draw,tp_main func
+  class rc_stopMotors,rc_toPwm,rc_drive,rc_handleLine,rc_setup,rc_loop ino
+  classDef func fill:#e3f2fd,stroke:#1565c0,color:#000
+  classDef old fill:#eeeeee,stroke:#757575,color:#000
+  classDef ino fill:#fce4ec,stroke:#ad1457,color:#000
+  classDef topic fill:#fff9c4,stroke:#f9a825,color:#000
+  classDef hw fill:#ffccbc,stroke:#d84315,color:#000
+  classDef ext fill:#e1bee7,stroke:#6a1b9a,color:#000
+  classDef file fill:#c8e6c9,stroke:#2e7d32,color:#000

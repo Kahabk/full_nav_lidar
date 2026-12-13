@@ -1,0 +1,57 @@
+flowchart LR
+  subgraph G_wt["esp32/wifi_tuner/wifi_tuner.ino"]
+    wt_stopMotors["<b>stopMotors()</b><br/>all power off"]
+    wt_drive["<b>drive()</b><br/>set direction and power"]
+    wt_applyKey["<b>applyKey()</b><br/>button to movement"]
+    wt_handleCmd["<b>handleCmd()</b><br/>web: move"]
+    wt_valuesJson["<b>valuesJson()</b><br/>values as text"]
+    wt_handleSet["<b>handleSet()</b><br/>web: change power"]
+    wt_handleGet["<b>handleGet()</b><br/>web: read power"]
+    wt_handleSave["<b>handleSave()</b><br/>web: save power"]
+    wt_handleRoot["<b>handleRoot()</b><br/>web: show page"]
+    wt_setup["<b>setup()</b><br/>start Wi-Fi and server"]
+    wt_loop["<b>loop()</b><br/>answer web, 0.5 s watchdog"]
+    wt_js_showCode["<b>JS showCode()</b><br/>show values as code"]
+    wt_js_sendSet["<b>JS sendSet()</b><br/>send slider values"]
+    wt_js_startHold["<b>JS startHold()</b><br/>button pressed"]
+    wt_js_stopHold["<b>JS stopHold()</b><br/>button released"]
+  end
+  x_phone{{"Phone browser"}}:::hw
+  f_flash[("ESP32 flash memory")]:::file
+  x_motors{{"Left and right motors"}}:::hw
+  x_phone -->|"press button"| wt_js_startHold
+  x_phone -->|"release button"| wt_js_stopHold
+  x_phone -->|"open page"| wt_handleRoot
+  x_phone -->|"move slider"| wt_js_sendSet
+  x_phone -->|"move slider"| wt_js_showCode
+  x_phone -->|"page loads"| wt_handleGet
+  x_phone -->|"SAVE button"| wt_handleSave
+  wt_js_startHold --> wt_js_stopHold
+  wt_js_startHold -.->|"/cmd"| wt_handleCmd
+  wt_js_stopHold -.->|"/cmd k=x"| wt_handleCmd
+  wt_js_sendSet -.->|"/set"| wt_handleSet
+  wt_handleCmd --> wt_applyKey
+  wt_applyKey --> wt_drive
+  wt_applyKey --> wt_stopMotors
+  wt_handleSet --> wt_valuesJson
+  wt_handleGet --> wt_valuesJson
+  wt_handleSave -.-> f_flash
+  f_flash -.->|"saved values"| wt_setup
+  wt_setup --> wt_stopMotors
+  wt_setup -->|"then repeats"| wt_loop
+  wt_loop -->|"web request"| wt_handleRoot
+  wt_loop -->|"web request"| wt_handleCmd
+  wt_loop -->|"web request"| wt_handleSet
+  wt_loop -->|"web request"| wt_handleGet
+  wt_loop -->|"web request"| wt_handleSave
+  wt_loop -->|"0.5 s no command"| wt_stopMotors
+  wt_drive -.-> x_motors
+  wt_stopMotors -.-> x_motors
+  class wt_stopMotors,wt_drive,wt_applyKey,wt_handleCmd,wt_valuesJson,wt_handleSet,wt_handleGet,wt_handleSave,wt_handleRoot,wt_setup,wt_loop,wt_js_showCode,wt_js_sendSet,wt_js_startHold,wt_js_stopHold old
+  classDef func fill:#e3f2fd,stroke:#1565c0,color:#000
+  classDef old fill:#eeeeee,stroke:#757575,color:#000
+  classDef ino fill:#fce4ec,stroke:#ad1457,color:#000
+  classDef topic fill:#fff9c4,stroke:#f9a825,color:#000
+  classDef hw fill:#ffccbc,stroke:#d84315,color:#000
+  classDef ext fill:#e1bee7,stroke:#6a1b9a,color:#000
+  classDef file fill:#c8e6c9,stroke:#2e7d32,color:#000

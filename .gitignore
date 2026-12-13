@@ -1,0 +1,13 @@
+# private
+CLAUDE.md
+.claude/
+maps/
+esp32/wifi_tuner/
+
+# made by the computer
+build/
+install/
+log/
+__pycache__/
+*.pyc
+*.bak-*

@@ -1,0 +1,104 @@
+flowchart LR
+  subgraph G_sb["src/robot_nav/robot_nav/serial_bridge.py"]
+    sb_SerialBridge_on_cam["<b>SerialBridge.on_cam()</b><br/>receive camera alive signal"]
+  end
+  subgraph G_cm["src/robot_nav/robot_nav/camera.py"]
+    cm_open_camera["<b>open_camera()</b><br/>open camera device"]
+    cm_CameraThread_init["<b>CameraThread.__init__()</b><br/>start camera thread"]
+    cm_CameraThread_run["<b>CameraThread.run()</b><br/>read frames nonstop"]
+    cm_CameraThread_latest["<b>CameraThread.latest()</b><br/>give newest frame and age"]
+    cm_CameraThread_stop["<b>CameraThread.stop()</b><br/>stop thread"]
+    cm_GroundProjector_init["<b>GroundProjector.__init__()</b><br/>save camera geometry"]
+    cm_GroundProjector_to_ground["<b>GroundProjector.to_ground()</b><br/>pixel to metres"]
+    cm_GroundProjector_to_pixel["<b>GroundProjector.to_pixel()</b><br/>metres to pixel"]
+    cm_GroundProjector_row_at_distance["<b>GroundProjector.row_at_distance()</b><br/>distance to image row"]
+    cm_draw_grid["<b>draw_grid()</b><br/>draw yellow distance lines"]
+    cm_load_calibration["<b>load_calibration()</b><br/>read calibration file"]
+    cm_solve_tilt_focal["<b>solve_tilt_focal()</b><br/>find tilt and focal length"]
+  end
+  subgraph G_cc["src/robot_nav/robot_nav/camera_calibrate.py"]
+    cc_main["<b>main()</b><br/>click marks, solve, save"]
+  end
+  subgraph G_cs["src/robot_nav/robot_nav/camera_safety.py"]
+    cs_CameraSafety_init["<b>CameraSafety.__init__()</b><br/>load calibration, AI, camera"]
+    cs_CameraSafety_publish_camera_tf["<b>CameraSafety.publish_camera_tf()</b><br/>publish camera position"]
+    cs_CameraSafety_floor_contacts["<b>CameraSafety.floor_contacts()</b><br/>find where floor ends"]
+    cs_CameraSafety_cloud["<b>CameraSafety.cloud()</b><br/>points to PointCloud2"]
+    cs_CameraSafety_image_msg["<b>CameraSafety.image_msg()</b><br/>picture to ROS Image"]
+    cs_CameraSafety_step_once["<b>CameraSafety.step_once()</b><br/>process one frame"]
+    cs_CameraSafety_lost_view["<b>CameraSafety.lost_view()</b><br/>camera lost picture"]
+    cs_CameraSafety_show_view["<b>CameraSafety.show_view()</b><br/>publish and show picture"]
+    cs_main["<b>main()</b><br/>start node and loop"]
+  end
+  subgraph G_pc["laptop/perception.py"]
+    pc_FloorSegmenter_init["<b>FloorSegmenter.__init__()</b><br/>load SegFormer AI"]
+    pc_FloorSegmenter_segment["<b>FloorSegmenter.segment()</b><br/>MAIN: picture to floor mask"]
+    pc_FloorSegmenter_labeled_view["<b>FloorSegmenter.labeled_view()</b><br/>coloured view with labels"]
+  end
+  x_cam{{"USB camera"}}:::hw
+  x_user{{"You: keyboard and mouse"}}:::hw
+  f_camcfg[("config/camera.yaml")]:::file
+  f_cal[("calibration/camera.yaml")]:::file
+  t_tf(["TF: map, odom, base_link, laser"]):::topic
+  t_img(["/camera_safety/image"]):::topic
+  x_window[["Screen window"]]:::ext
+  t_obs(["/camera_safety/obstacles"]):::topic
+  t_free(["/camera_safety/free"]):::topic
+  t_alive(["/camera_safety/alive"]):::topic
+  x_nav2[["Nav2: planner and controller"]]:::ext
+  x_cam -.->|"frames"| cm_CameraThread_run
+  cm_CameraThread_init -->|"thread"| cm_CameraThread_run
+  cm_CameraThread_run --> cm_open_camera
+  cm_CameraThread_run -.->|"newest frame"| cm_CameraThread_latest
+  x_user -.->|"clicks on floor marks"| cc_main
+  f_camcfg -.-> cc_main
+  f_camcfg -.-> cs_CameraSafety_init
+  cc_main --> cm_CameraThread_init
+  cc_main --> cm_CameraThread_latest
+  cc_main --> cm_CameraThread_stop
+  cc_main --> cm_solve_tilt_focal
+  cc_main --> cm_GroundProjector_init
+  cc_main --> cm_draw_grid
+  cc_main -.->|"saves"| f_cal
+  f_cal -.-> cm_load_calibration
+  cs_main --> cs_CameraSafety_init
+  cs_main --> cs_CameraSafety_step_once
+  cs_main -->|"at exit"| cm_CameraThread_stop
+  cs_CameraSafety_init --> cm_load_calibration
+  cs_CameraSafety_init --> cm_GroundProjector_init
+  cs_CameraSafety_init --> cm_GroundProjector_row_at_distance
+  cs_CameraSafety_init --> cs_CameraSafety_publish_camera_tf
+  cs_CameraSafety_init --> pc_FloorSegmenter_init
+  cs_CameraSafety_init --> cm_CameraThread_init
+  cs_CameraSafety_publish_camera_tf -.->|"base_link to camera"| t_tf
+  cs_CameraSafety_step_once --> cm_CameraThread_latest
+  cs_CameraSafety_step_once --> pc_FloorSegmenter_segment
+  cs_CameraSafety_step_once --> cs_CameraSafety_floor_contacts
+  cs_CameraSafety_step_once --> cm_GroundProjector_to_ground
+  cs_CameraSafety_step_once --> cs_CameraSafety_cloud
+  cs_CameraSafety_step_once --> pc_FloorSegmenter_labeled_view
+  cs_CameraSafety_step_once --> cm_draw_grid
+  cs_CameraSafety_step_once --> cs_CameraSafety_show_view
+  cs_CameraSafety_step_once -->|"camera lost"| cs_CameraSafety_lost_view
+  cm_draw_grid --> cm_GroundProjector_to_pixel
+  cs_CameraSafety_show_view --> cs_CameraSafety_image_msg
+  cs_CameraSafety_image_msg -.-> t_img
+  cs_CameraSafety_show_view -.-> x_window
+  cs_CameraSafety_cloud -.-> t_obs
+  cs_CameraSafety_cloud -.-> t_free
+  cs_CameraSafety_step_once -.-> t_alive
+  t_obs -.-> x_nav2
+  t_free -.-> x_nav2
+  t_alive -.-> sb_SerialBridge_on_cam
+  class sb_SerialBridge_on_cam func
+  class cm_open_camera,cm_CameraThread_init,cm_CameraThread_run,cm_CameraThread_latest,cm_CameraThread_stop,cm_GroundProjector_init,cm_GroundProjector_to_ground,cm_GroundProjector_to_pixel,cm_GroundProjector_row_at_distance,cm_draw_grid,cm_load_calibration,cm_solve_tilt_focal func
+  class cc_main func
+  class cs_CameraSafety_init,cs_CameraSafety_publish_camera_tf,cs_CameraSafety_floor_contacts,cs_CameraSafety_cloud,cs_CameraSafety_image_msg,cs_CameraSafety_step_once,cs_CameraSafety_lost_view,cs_CameraSafety_show_view,cs_main func
+  class pc_FloorSegmenter_init,pc_FloorSegmenter_segment,pc_FloorSegmenter_labeled_view func
+  classDef func fill:#e3f2fd,stroke:#1565c0,color:#000
+  classDef old fill:#eeeeee,stroke:#757575,color:#000
+  classDef ino fill:#fce4ec,stroke:#ad1457,color:#000
+  classDef topic fill:#fff9c4,stroke:#f9a825,color:#000
+  classDef hw fill:#ffccbc,stroke:#d84315,color:#000
+  classDef ext fill:#e1bee7,stroke:#6a1b9a,color:#000
+  classDef file fill:#c8e6c9,stroke:#2e7d32,color:#000

@@ -1,0 +1,48 @@
+flowchart LR
+  subgraph G_rm["src/robot_nav/robot_nav/rooms.py"]
+    rm_load["<b>load()</b><br/>read rooms.yaml"]
+    rm_save["<b>save()</b><br/>write rooms.yaml"]
+    rm_get["<b>get()</b><br/>find a room by name"]
+    rm_current_pose["<b>current_pose()</b><br/>where is the robot now"]
+    rm_fill_pose["<b>fill_pose()</b><br/>room to ROS pose"]
+    rm_start["<b>start()</b><br/>set AMCL start position"]
+    rm_go["<b>go()</b><br/>send goal to Nav2"]
+    rm_go_feedback["<b>go.feedback()</b><br/>print distance left"]
+    rm_main["<b>main()</b><br/>read the command typed"]
+  end
+  x_user{{"You: keyboard and mouse"}}:::hw
+  f_rooms[("maps/rooms.yaml")]:::file
+  t_tf(["TF: map, odom, base_link, laser"]):::topic
+  t_init(["/initialpose"]):::topic
+  x_amcl[["AMCL: where am I on the map"]]:::ext
+  t_goal(["navigate_to_pose action"]):::topic
+  x_nav2[["Nav2: planner and controller"]]:::ext
+  t_cmd(["/cmd_vel"]):::topic
+  x_user -->|"rooms add, list, remove, start, go"| rm_main
+  rm_main --> rm_load
+  rm_main -->|"remove, start, go"| rm_get
+  rm_main -->|"add"| rm_current_pose
+  rm_main -->|"add, remove"| rm_save
+  rm_main -->|"start"| rm_start
+  rm_main -->|"go"| rm_go
+  f_rooms -.-> rm_load
+  rm_save -.-> f_rooms
+  t_tf -.->|"map to base_link"| rm_current_pose
+  rm_start --> rm_fill_pose
+  rm_go --> rm_fill_pose
+  rm_start -.-> t_init
+  t_init -.-> x_amcl
+  rm_go -.-> t_goal
+  t_goal -.-> x_nav2
+  x_nav2 -.->|"distance left"| rm_go_feedback
+  x_nav2 -.->|"ARRIVED or FAILED"| rm_go
+  t_tf -.-> x_nav2
+  x_nav2 -.-> t_cmd
+  class rm_load,rm_save,rm_get,rm_current_pose,rm_fill_pose,rm_start,rm_go,rm_go_feedback,rm_main func
+  classDef func fill:#e3f2fd,stroke:#1565c0,color:#000
+  classDef old fill:#eeeeee,stroke:#757575,color:#000
+  classDef ino fill:#fce4ec,stroke:#ad1457,color:#000
+  classDef topic fill:#fff9c4,stroke:#f9a825,color:#000
+  classDef hw fill:#ffccbc,stroke:#d84315,color:#000
+  classDef ext fill:#e1bee7,stroke:#6a1b9a,color:#000
+  classDef file fill:#c8e6c9,stroke:#2e7d32,color:#000

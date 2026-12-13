@@ -1,0 +1,67 @@
+flowchart TB
+  subgraph G_sb["src/robot_nav/robot_nav/serial_bridge.py"]
+    sb_main["<b>main()</b><br/>start node"]
+  end
+  subgraph G_tp["src/robot_nav/robot_nav/teleop.py"]
+    tp_main["<b>main()</b><br/>start node"]
+  end
+  subgraph G_sf["src/robot_nav/robot_nav/scan_filter.py"]
+    sf_main["<b>main()</b><br/>start node"]
+  end
+  subgraph G_cs["src/robot_nav/robot_nav/camera_safety.py"]
+    cs_main["<b>main()</b><br/>start node and loop"]
+  end
+  subgraph G_lc["src/robot_nav/robot_nav/launch_common.py"]
+    lc_robot_base["<b>robot_base()</b><br/>start shared nodes"]
+  end
+  subgraph G_mp["src/robot_nav/launch/mapping.launch.py"]
+    mp_generate_launch_description["<b>generate_launch_description()</b><br/>start mapping mode"]
+  end
+  subgraph G_nv["src/robot_nav/launch/navigation.launch.py"]
+    nv_generate_launch_description["<b>generate_launch_description()</b><br/>start navigation mode"]
+  end
+  x_user{{"You: keyboard and mouse"}}:::hw
+  x_lidar{{"Lidar SLLIDAR C1"}}:::hw
+  x_lasertf[["laser_tf: static transform"]]:::ext
+  x_rf2o[["rf2o: lidar odometry"]]:::ext
+  f_robot[("config/robot.yaml")]:::file
+  x_slam[["slam_toolbox: makes map"]]:::ext
+  x_rviz[["RViz"]]:::ext
+  x_nav2[["Nav2: planner and controller"]]:::ext
+  x_amcl[["AMCL: where am I on the map"]]:::ext
+  x_mapsrv[["map_server"]]:::ext
+  f_map[("maps/home.yaml + .pgm")]:::file
+  x_user -->|"ros2 launch mapping"| mp_generate_launch_description
+  x_user -->|"ros2 launch navigation"| nv_generate_launch_description
+  mp_generate_launch_description --> lc_robot_base
+  nv_generate_launch_description -->|"camera=true"| lc_robot_base
+  lc_robot_base -->|"lidar driver"| x_lidar
+  lc_robot_base --> sf_main
+  lc_robot_base --> x_lasertf
+  lc_robot_base --> x_rf2o
+  lc_robot_base --> sb_main
+  lc_robot_base -->|"only if camera=true"| cs_main
+  f_robot -.->|"settings"| lc_robot_base
+  mp_generate_launch_description --> x_slam
+  mp_generate_launch_description --> tp_main
+  mp_generate_launch_description --> x_rviz
+  nv_generate_launch_description --> x_nav2
+  nv_generate_launch_description --> x_amcl
+  nv_generate_launch_description --> x_mapsrv
+  nv_generate_launch_description --> x_rviz
+  nv_generate_launch_description -->|"only if teleop=true"| tp_main
+  f_map -.-> x_mapsrv
+  class sb_main func
+  class tp_main func
+  class sf_main func
+  class cs_main func
+  class lc_robot_base func
+  class mp_generate_launch_description func
+  class nv_generate_launch_description func
+  classDef func fill:#e3f2fd,stroke:#1565c0,color:#000
+  classDef old fill:#eeeeee,stroke:#757575,color:#000
+  classDef ino fill:#fce4ec,stroke:#ad1457,color:#000
+  classDef topic fill:#fff9c4,stroke:#f9a825,color:#000
+  classDef hw fill:#ffccbc,stroke:#d84315,color:#000
+  classDef ext fill:#e1bee7,stroke:#6a1b9a,color:#000
+  classDef file fill:#c8e6c9,stroke:#2e7d32,color:#000

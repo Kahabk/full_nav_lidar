@@ -1,0 +1,79 @@
+flowchart LR
+  subgraph G_sf["src/robot_nav/robot_nav/scan_filter.py"]
+    sf_ScanFilter_init["<b>ScanFilter.__init__()</b><br/>set up topics and TF"]
+    sf_ScanFilter_rear_in_laser["<b>ScanFilter.rear_in_laser()</b><br/>find the rear angle"]
+    sf_ScanFilter_on_scan["<b>ScanFilter.on_scan()</b><br/>filter or pass each scan"]
+    sf_main["<b>main()</b><br/>start node"]
+  end
+  subgraph G_cal["src/robot_nav/robot_nav/calibrate.py"]
+    cal_yaw_of["<b>yaw_of()</b><br/>quaternion to angle"]
+    cal_Calibrate_init["<b>Calibrate.__init__()</b><br/>read robot.yaml, set up topics"]
+    cal_Calibrate_on_odom["<b>Calibrate.on_odom()</b><br/>save x, y, angle"]
+    cal_Calibrate_wait["<b>Calibrate.wait()</b><br/>send one speed for some time"]
+    cal_Calibrate_run_test["<b>Calibrate.run_test()</b><br/>drive and measure"]
+    cal_main["<b>main()</b><br/>run both tests, print results"]
+  end
+  subgraph G_sm["src/robot_nav/robot_nav/save_map.py"]
+    sm_main["<b>main()</b><br/>save map files"]
+  end
+  x_lidar{{"Lidar SLLIDAR C1"}}:::hw
+  t_scanraw(["/scan_raw"]):::topic
+  x_lasertf[["laser_tf: static transform"]]:::ext
+  t_tf(["TF: map, odom, base_link, laser"]):::topic
+  t_scan(["/scan"]):::topic
+  x_rf2o[["rf2o: lidar odometry"]]:::ext
+  x_slam[["slam_toolbox: makes map"]]:::ext
+  x_amcl[["AMCL: where am I on the map"]]:::ext
+  x_nav2[["Nav2: planner and controller"]]:::ext
+  t_odom(["/odom_rf2o"]):::topic
+  t_map(["/map"]):::topic
+  x_mapsrv[["map_server"]]:::ext
+  f_map[("maps/home.yaml + .pgm")]:::file
+  f_pg[("maps/home.posegraph")]:::file
+  f_robot[("config/robot.yaml")]:::file
+  t_cmd(["/cmd_vel"]):::topic
+  x_lidar -.-> t_scanraw
+  sf_main --> sf_ScanFilter_init
+  sf_ScanFilter_init -->|"subscribes"| sf_ScanFilter_on_scan
+  t_scanraw -.-> sf_ScanFilter_on_scan
+  sf_ScanFilter_on_scan -->|"if filter ON"| sf_ScanFilter_rear_in_laser
+  x_lasertf -.->|"base_link to laser"| t_tf
+  t_tf -.-> sf_ScanFilter_rear_in_laser
+  sf_ScanFilter_on_scan -.-> t_scan
+  t_scan -.-> x_rf2o
+  t_scan -.-> x_slam
+  t_scan -.-> x_amcl
+  t_scan -.-> x_nav2
+  x_rf2o -.-> t_odom
+  x_rf2o -.->|"odom to base_link"| t_tf
+  x_slam -.-> t_map
+  x_slam -.->|"map to odom when mapping"| t_tf
+  x_amcl -.->|"map to odom when navigating"| t_tf
+  x_mapsrv -.-> t_map
+  t_map -.-> x_amcl
+  t_map -.-> x_nav2
+  t_map -.-> sm_main
+  sm_main -.-> f_map
+  sm_main -.-> f_pg
+  f_map -.-> x_mapsrv
+  t_odom -.-> cal_Calibrate_on_odom
+  t_odom -.-> x_nav2
+  cal_main --> cal_Calibrate_init
+  cal_main --> cal_Calibrate_run_test
+  cal_main -->|"final stop"| cal_Calibrate_wait
+  f_robot -.-> cal_Calibrate_init
+  cal_Calibrate_init -->|"subscribes"| cal_Calibrate_on_odom
+  cal_Calibrate_on_odom --> cal_yaw_of
+  cal_Calibrate_on_odom -.->|"x, y, angle"| cal_Calibrate_run_test
+  cal_Calibrate_run_test --> cal_Calibrate_wait
+  cal_Calibrate_wait -.-> t_cmd
+  class sf_ScanFilter_init,sf_ScanFilter_rear_in_laser,sf_ScanFilter_on_scan,sf_main func
+  class cal_yaw_of,cal_Calibrate_init,cal_Calibrate_on_odom,cal_Calibrate_wait,cal_Calibrate_run_test,cal_main func
+  class sm_main func
+  classDef func fill:#e3f2fd,stroke:#1565c0,color:#000
+  classDef old fill:#eeeeee,stroke:#757575,color:#000
+  classDef ino fill:#fce4ec,stroke:#ad1457,color:#000
+  classDef topic fill:#fff9c4,stroke:#f9a825,color:#000
+  classDef hw fill:#ffccbc,stroke:#d84315,color:#000
+  classDef ext fill:#e1bee7,stroke:#6a1b9a,color:#000
+  classDef file fill:#c8e6c9,stroke:#2e7d32,color:#000

@@ -1,0 +1,10 @@
+tilt_deg: 22.15
+focal_px: 307.0
+cx: 320.0
+cy: 180.0
+width: 640
+height_px: 360
+camera_height: 0.64
+camera_x: 0.19
+camera_y: 0.0
+rms_px: 0.48

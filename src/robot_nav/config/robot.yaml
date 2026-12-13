@@ -1,0 +1,32 @@
+# Shared robot settings. Wheel commands are fractions (-1..1) of each wheel's
+# hand-tuned max PWM in the ESP32 sketch; the PWM values themselves live there.
+/**:
+  ros__parameters:
+    track_width: 0.31          # m, tire contact center to contact center (measured)
+    max_wheel_speed: 0.33      # m/s of one wheel at command 1.0. Measured by `calibrate`
+    # Serial ports are launch arguments (lidar_port, esp32_port) in launch/mapping.launch.py.
+
+serial_bridge:
+  ros__parameters:
+    baud: 115200
+    rate: 50.0                 # Hz, commands sent to the ESP32 (its watchdog needs >= 2 Hz)
+    accel: 4.0                 # wheel fraction per second speeding up (= 0.08 per 20 ms)
+    decel: 8.0                 # wheel fraction per second slowing down
+    cmd_timeout: 0.3           # s without /cmd_vel -> stop
+    invert_left: false
+    invert_right: false
+    # Smallest wheel command that still moves the robot ON THE FLOOR (fraction of the
+    # tuned max PWM). Commands are spread from here up to 1.0. Seen 2026-12-10:
+    # left stalled at 115/191 (0.6) but moved at 158 PWM; right moved at 153/255 (0.6).
+    floor_min_left: 0.80       # 0.80 * 191 = 153 PWM
+    floor_min_right: 0.60      # 0.60 * 255 = 153 PWM
+    floor_min_spin: 0.80       # in-place spin, both wheels: 0.80 * 198 (TURN) = 158 PWM, worked
+
+teleop:
+  ros__parameters:
+    # Teleop values are spread by the bridge above each wheel's floor minimum, so
+    # even 0.1 moves the robot. 0.3 forward = left 164 / right 184 PWM.
+    speed: 0.3                 # starting speed (Up/Down arrows change it)
+    spin_speed: 0.2            # A or D alone: in-place spin = 166 PWM on both wheels
+    wide_arc_inner: 0.5        # W+A / W+D: inner wheel runs at this fraction of the outer
+    tight_arc_inner: 0.0       # ...with Shift held (0 = pivot around the inner wheel)

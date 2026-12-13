@@ -1,0 +1,14 @@
+# Lenovo FHD Webcam on the robot. Tilt and focal length are MEASURED by
+# `ros2 run robot_nav camera_calibrate` and stored in <project>/calibration/camera.yaml.
+camera_safety:
+  ros__parameters:
+    device: /dev/v4l/by-id/usb-Sonix_Technology_Co.__Ltd._Lenovo_FHD_Webcam_Audio_SN0001-video-index0
+    capture_width: 1280        # 16:9 MJPG mode; must match the mode used for calibration
+    capture_height: 720
+    width: 640                 # working resolution (calibration is in these pixels)
+    height_px: 360
+    max_range: 2.5             # m, ignore floor farther than this (projection gets coarse)
+    column_step: 4             # px between image columns that are checked
+    ignore_bottom_px: 0        # raise if the robot's own body shows at the bottom of the image
+    lost_timeout: 0.5          # s without a new frame = camera lost -> robot stops
+    show_window: true

@@ -1,0 +1,74 @@
+flowchart LR
+  subgraph G_cs["src/robot_nav/robot_nav/camera_safety.py"]
+    cs_CameraSafety_init["<b>CameraSafety.__init__()</b><br/>load calibration, AI, camera"]
+    cs_CameraSafety_step_once["<b>CameraSafety.step_once()</b><br/>process one frame"]
+  end
+  subgraph G_pc["laptop/perception.py"]
+    pc_cfg["<b>_cfg()</b><br/>read a setting"]
+    pc_FloorColorModel_init["<b>FloorColorModel.__init__()</b><br/>no colours yet"]
+    pc_FloorColorModel_reset["<b>FloorColorModel.reset()</b><br/>forget colours"]
+    pc_FloorColorModel_ready["<b>FloorColorModel.ready()</b><br/>is a colour trusted?"]
+    pc_FloorColorModel_dist["<b>FloorColorModel._dist()</b><br/>colour difference"]
+    pc_FloorColorModel_update["<b>FloorColorModel.update()</b><br/>learn floor colours"]
+    pc_FloorColorModel_match["<b>FloorColorModel.match()</b><br/>compare pixels to floor colours"]
+    pc_FloorSegmenter_init["<b>FloorSegmenter.__init__()</b><br/>load SegFormer AI"]
+    pc_FloorSegmenter_reset["<b>FloorSegmenter.reset()</b><br/>forget old frames"]
+    pc_FloorSegmenter_set_turning["<b>FloorSegmenter.set_turning()</b><br/>robot is spinning or not"]
+    pc_FloorSegmenter_alpha["<b>FloorSegmenter._alpha()</b><br/>choose smoothing amount"]
+    pc_FloorSegmenter_smooth["<b>FloorSegmenter._smooth()</b><br/>mix new and old frames"]
+    pc_FloorSegmenter_largest_component["<b>FloorSegmenter._largest_component()</b><br/>keep biggest floor area"]
+    pc_FloorSegmenter_drop_small["<b>FloorSegmenter._drop_small()</b><br/>remove small spots"]
+    pc_FloorSegmenter_update_danger_state["<b>FloorSegmenter._update_danger_state()</b><br/>is a person close?"]
+    pc_FloorSegmenter_up["<b>FloorSegmenter._up()</b><br/>enlarge AI result"]
+    pc_FloorSegmenter_class_prob["<b>FloorSegmenter._class_prob()</b><br/>add class probabilities"]
+    pc_FloorSegmenter_below_floor_line["<b>FloorSegmenter._below_floor_line()</b><br/>block floor from climbing walls"]
+    pc_FloorSegmenter_color_step["<b>FloorSegmenter._color_step()</b><br/>colour check"]
+    pc_FloorSegmenter_segment["<b>FloorSegmenter.segment()</b><br/>MAIN: picture to floor mask"]
+    pc_FloorSegmenter_labeled_view["<b>FloorSegmenter.labeled_view()</b><br/>coloured view with labels"]
+    pc_FloorSegmenter_debug_image["<b>FloorSegmenter.debug_image()</b><br/>debug colour view"]
+  end
+  f_cfg[("laptop/config.py")]:::file
+  x_gpu[["SegFormer AI model on GPU"]]:::ext
+  cs_CameraSafety_init --> pc_FloorSegmenter_init
+  cs_CameraSafety_step_once -->|"picture"| pc_FloorSegmenter_segment
+  pc_FloorSegmenter_segment -.->|"floor and danger masks"| cs_CameraSafety_step_once
+  cs_CameraSafety_step_once --> pc_FloorSegmenter_labeled_view
+  f_cfg -.->|"settings"| pc_cfg
+  pc_FloorSegmenter_init -->|"loads"| x_gpu
+  pc_FloorSegmenter_init --> pc_FloorColorModel_init
+  pc_FloorSegmenter_init --> pc_FloorSegmenter_reset
+  pc_FloorSegmenter_init --> pc_cfg
+  pc_FloorSegmenter_reset --> pc_FloorColorModel_reset
+  pc_FloorSegmenter_segment -->|"runs AI"| x_gpu
+  pc_FloorSegmenter_segment --> pc_FloorSegmenter_class_prob
+  pc_FloorSegmenter_segment --> pc_FloorSegmenter_smooth
+  pc_FloorSegmenter_segment --> pc_FloorSegmenter_up
+  pc_FloorSegmenter_segment --> pc_FloorSegmenter_color_step
+  pc_FloorSegmenter_segment --> pc_FloorSegmenter_largest_component
+  pc_FloorSegmenter_segment --> pc_FloorSegmenter_update_danger_state
+  pc_FloorSegmenter_segment --> pc_cfg
+  pc_FloorSegmenter_smooth --> pc_FloorSegmenter_alpha
+  pc_FloorSegmenter_set_turning -.->|"turning flag"| pc_FloorSegmenter_alpha
+  pc_FloorSegmenter_alpha --> pc_cfg
+  pc_FloorSegmenter_color_step --> pc_FloorColorModel_update
+  pc_FloorSegmenter_color_step --> pc_FloorColorModel_match
+  pc_FloorSegmenter_color_step --> pc_FloorColorModel_ready
+  pc_FloorSegmenter_color_step --> pc_FloorSegmenter_below_floor_line
+  pc_FloorSegmenter_color_step --> pc_FloorSegmenter_alpha
+  pc_FloorSegmenter_color_step --> pc_FloorSegmenter_drop_small
+  pc_FloorSegmenter_color_step --> pc_cfg
+  pc_FloorColorModel_update --> pc_FloorColorModel_dist
+  pc_FloorColorModel_update --> pc_cfg
+  pc_FloorSegmenter_below_floor_line --> pc_cfg
+  pc_FloorSegmenter_update_danger_state --> pc_cfg
+  pc_FloorSegmenter_segment -.->|"debug layers"| pc_FloorSegmenter_debug_image
+  pc_FloorSegmenter_segment -.->|"debug layers"| pc_FloorSegmenter_labeled_view
+  class cs_CameraSafety_init,cs_CameraSafety_step_once func
+  class pc_cfg,pc_FloorColorModel_init,pc_FloorColorModel_reset,pc_FloorColorModel_ready,pc_FloorColorModel_dist,pc_FloorColorModel_update,pc_FloorColorModel_match,pc_FloorSegmenter_init,pc_FloorSegmenter_reset,pc_FloorSegmenter_set_turning,pc_FloorSegmenter_alpha,pc_FloorSegmenter_smooth,pc_FloorSegmenter_largest_component,pc_FloorSegmenter_drop_small,pc_FloorSegmenter_update_danger_state,pc_FloorSegmenter_up,pc_FloorSegmenter_class_prob,pc_FloorSegmenter_below_floor_line,pc_FloorSegmenter_color_step,pc_FloorSegmenter_segment,pc_FloorSegmenter_labeled_view,pc_FloorSegmenter_debug_image func
+  classDef func fill:#e3f2fd,stroke:#1565c0,color:#000
+  classDef old fill:#eeeeee,stroke:#757575,color:#000
+  classDef ino fill:#fce4ec,stroke:#ad1457,color:#000
+  classDef topic fill:#fff9c4,stroke:#f9a825,color:#000
+  classDef hw fill:#ffccbc,stroke:#d84315,color:#000
+  classDef ext fill:#e1bee7,stroke:#6a1b9a,color:#000
+  classDef file fill:#c8e6c9,stroke:#2e7d32,color:#000
